@@ -15,14 +15,14 @@ A fast-paced web game to practice converting between binary and decimal numbers.
 
 ### Prerequisites
 
-- Node.js (v16 or higher)
-- npm or yarn
+- Node.js 22.12 or newer on a supported LTS line
+- npm
 
 ### Installation
 
 ```bash
 # Install dependencies
-npm install
+npm ci
 ```
 
 ### Running the Game
@@ -44,6 +44,14 @@ npm run build
 npm run preview
 ```
 
+## Local checks
+
+```bash
+npm run lint
+npm test
+npm run build
+```
+
 ## How to Play
 
 1. Click "START GAME" to begin
@@ -54,7 +62,7 @@ npm run preview
 
 ## Tech Stack
 
-- React 18
+- React 19
 - Vite
 - Tailwind CSS
 - Recharts (for progress visualization)
