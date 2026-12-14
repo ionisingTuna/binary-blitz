@@ -1,6 +1,8 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Zap, Trophy, Target, TrendingUp } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+
+import { generateQuestion, isCorrectAnswer } from './game.js';
 
 export default function BinaryBlitz() {
   const [gameState, setGameState] = useState('ready');
@@ -10,45 +12,25 @@ export default function BinaryBlitz() {
   const [questionNum, setQuestionNum] = useState(0);
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
-  const [bestStreak, setBestStreak] = useState(0);
   const [difficulty, setDifficulty] = useState(1);
   const [feedback, setFeedback] = useState(null);
   const [roundStartTime, setRoundStartTime] = useState(null);
   const [roundHistory, setRoundHistory] = useState([]);
+  const [roundScore, setRoundScore] = useState(0);
   const [showCorrectAnswer, setShowCorrectAnswer] = useState(false);
   const inputRef = useRef(null);
+  const feedbackTimer = useRef(null);
 
-  const generateQuestion = (diff) => {
-    const isBinaryToDecimal = Math.random() > 0.5;
-    let maxNum;
-    
-    if (diff <= 2) maxNum = 15;
-    else if (diff <= 4) maxNum = 31;
-    else if (diff <= 6) maxNum = 63;
-    else if (diff <= 8) maxNum = 127;
-    else maxNum = 255;
-
-    const num = Math.floor(Math.random() * maxNum) + 1;
-
-    if (isBinaryToDecimal) {
-      return {
-        type: 'bin2dec',
-        question: num.toString(2),
-        answer: num.toString()
-      };
-    } else {
-      return {
-        type: 'dec2bin',
-        question: num.toString(),
-        answer: num.toString(2)
-      };
-    }
-  };
+  useEffect(() => () => clearTimeout(feedbackTimer.current), []);
 
   const startGame = () => {
+    clearTimeout(feedbackTimer.current);
+    feedbackTimer.current = null;
+    setRoundHistory([]);
     setGameState('playing');
     setScore(0);
     setStreak(0);
+    setRoundScore(0);
     setQuestionNum(0);
     setCurrentRound(1);
     setDifficulty(1);
@@ -63,6 +45,7 @@ export default function BinaryBlitz() {
 
   const nextRound = () => {
     setQuestionNum(0);
+    setRoundScore(0);
     setCurrentRound(prev => prev + 1);
     setRoundStartTime(Date.now());
     const newQuestion = generateQuestion(difficulty);
@@ -75,9 +58,9 @@ export default function BinaryBlitz() {
   };
 
   const handleSubmit = () => {
-    if (!answer.trim() || gameState !== 'playing') return;
+    if (!question || !answer.trim() || gameState !== 'playing' || feedbackTimer.current !== null) return;
 
-    const isCorrect = answer.trim() === question.answer;
+    const isCorrect = isCorrectAnswer(question, answer);
     const newQuestionNum = questionNum + 1;
     setQuestionNum(newQuestionNum);
 
@@ -85,11 +68,11 @@ export default function BinaryBlitz() {
       const newScore = score + 1;
       const newStreak = streak + 1;
       setScore(newScore);
+      setRoundScore(roundScore + 1);
       setStreak(newStreak);
-      setBestStreak(Math.max(bestStreak, newStreak));
       setFeedback('correct');
       setShowCorrectAnswer(false);
-      
+
       if (newScore % 10 === 0) {
         setDifficulty(prev => prev + 1);
       }
@@ -105,16 +88,18 @@ export default function BinaryBlitz() {
       const newHistory = [...roundHistory, {
         round: currentRound,
         time: parseFloat(roundTime),
-        score: isCorrect ? score + 1 : score
+        score: isCorrect ? roundScore + 1 : roundScore
       }];
       setRoundHistory(newHistory);
       setGameState('roundComplete');
       return;
     }
 
-    // Next question
-    setTimeout(() => {
-      const newQuestion = generateQuestion(difficulty);
+    const nextDifficulty = isCorrect && (score + 1) % 10 === 0 ? difficulty + 1 : difficulty;
+
+    feedbackTimer.current = setTimeout(() => {
+      feedbackTimer.current = null;
+      const newQuestion = generateQuestion(nextDifficulty);
       setQuestion(newQuestion);
       setAnswer('');
       setFeedback(null);
@@ -123,19 +108,9 @@ export default function BinaryBlitz() {
     }, isCorrect ? 300 : 1500);
   };
 
-  const handleKeyPress = (e) => {
-    if (e.key === 'Enter') {
-      handleSubmit();
-    }
-  };
-
-  const formatTime = (seconds) => {
-    return `${seconds}s`;
-  };
-
   if (gameState === 'ready') {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-purple-600 via-blue-600 to-cyan-600 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-linear-to-br from-purple-600 via-blue-600 to-cyan-600 flex items-center justify-center p-4">
         <div className="text-center">
           <div className="mb-8">
             <Zap className="w-24 h-24 text-yellow-300 mx-auto mb-4" />
@@ -155,27 +130,27 @@ export default function BinaryBlitz() {
 
   if (gameState === 'roundComplete') {
     const lastRound = roundHistory[roundHistory.length - 1];
-    const avgTime = roundHistory.length > 0 
+    const avgTime = roundHistory.length > 0
       ? (roundHistory.reduce((sum, r) => sum + r.time, 0) / roundHistory.length).toFixed(1)
       : 0;
-    
+
     return (
-      <div className="min-h-screen bg-gradient-to-br from-purple-600 via-blue-600 to-cyan-600 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-linear-to-br from-purple-600 via-blue-600 to-cyan-600 flex items-center justify-center p-4">
         <div className="w-full max-w-4xl">
-          <div className="bg-white rounded-3xl shadow-2xl p-8">
+          <div className="bg-white rounded-3xl shadow-2xl p-4 sm:p-8">
             <h2 className="text-4xl font-black text-gray-900 mb-6 text-center">Round {currentRound} Complete!</h2>
-            
-            <div className="grid grid-cols-3 gap-4 mb-8">
-              <div className="bg-blue-50 rounded-xl p-6 text-center">
-                <div className="text-3xl font-black text-blue-600">{lastRound.score}/10</div>
+
+            <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-8">
+              <div className="bg-blue-50 rounded-xl p-2 sm:p-6 text-center">
+                <div className="text-xl sm:text-3xl font-black text-blue-600">{lastRound.score}/10</div>
                 <div className="text-sm text-gray-600">Correct</div>
               </div>
-              <div className="bg-green-50 rounded-xl p-6 text-center">
-                <div className="text-3xl font-black text-green-600">{lastRound.time}s</div>
+              <div className="bg-green-50 rounded-xl p-2 sm:p-6 text-center">
+                <div className="text-xl sm:text-3xl font-black text-green-600">{lastRound.time}s</div>
                 <div className="text-sm text-gray-600">Time</div>
               </div>
-              <div className="bg-purple-50 rounded-xl p-6 text-center">
-                <div className="text-3xl font-black text-purple-600">{avgTime}s</div>
+              <div className="bg-purple-50 rounded-xl p-2 sm:p-6 text-center">
+                <div className="text-xl sm:text-3xl font-black text-purple-600">{avgTime}s</div>
                 <div className="text-sm text-gray-600">Avg Time</div>
               </div>
             </div>
@@ -192,18 +167,18 @@ export default function BinaryBlitz() {
                     <XAxis dataKey="round" label={{ value: 'Round', position: 'insideBottom', offset: -5 }} />
                     <YAxis label={{ value: 'Time (s)', angle: -90, position: 'insideLeft' }} />
                     <Tooltip />
-                    <Line type="monotone" dataKey="time" stroke="#3b82f6" strokeWidth={3} dot={{ r: 5 }} />
+                    <Line type="monotone" dataKey="time" stroke="#3b82f6" strokeWidth={3} isAnimationActive={false} dot={{ r: 5 }} />
                   </LineChart>
                 </ResponsiveContainer>
                 <p className="text-sm text-gray-600 text-center mt-2">
-                  {roundHistory[0].time > lastRound.time 
-                    ? `🎉 You're ${(roundHistory[0].time - lastRound.time).toFixed(1)}s faster than your first round!`
+                  {roundHistory[0].time > lastRound.time
+                    ? `You're ${(roundHistory[0].time - lastRound.time).toFixed(1)}s faster than your first round!`
                     : 'Keep practicing to improve your speed!'}
                 </p>
               </div>
             )}
 
-            <div className="flex gap-4">
+            <div className="flex flex-col sm:flex-row gap-4">
               <button
                 onClick={nextRound}
                 className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xl py-4 rounded-2xl transition-all"
@@ -224,9 +199,9 @@ export default function BinaryBlitz() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-600 via-blue-600 to-cyan-600 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-linear-to-br from-purple-600 via-blue-600 to-cyan-600 flex items-center justify-center p-4">
       <div className="w-full max-w-2xl">
-        <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4 mb-6 flex justify-between items-center text-white">
+        <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4 mb-6 grid grid-cols-2 sm:grid-cols-4 gap-3 items-center text-white">
           <div className="flex items-center gap-2">
             <Target className="w-5 h-5" />
             <span className="font-bold text-xl">Round {currentRound}</span>
@@ -247,39 +222,42 @@ export default function BinaryBlitz() {
           </div>
         </div>
 
-        <div className={`bg-white rounded-3xl shadow-2xl p-12 transition-all duration-300 ${
-          feedback === 'correct' ? 'ring-8 ring-green-400' : 
+        <div className={`bg-white rounded-3xl shadow-2xl p-5 sm:p-12 transition-all duration-300 ${
+          feedback === 'correct' ? 'ring-8 ring-green-400' :
           feedback === 'wrong' ? 'ring-8 ring-red-400' : ''
         }`}>
           <div className="text-center mb-8">
             <div className="text-sm font-semibold text-gray-500 mb-2">
               {question?.type === 'bin2dec' ? 'BINARY → DECIMAL' : 'DECIMAL → BINARY'}
             </div>
-            <div className="text-7xl font-black text-gray-900 mb-2 font-mono">
+            <div className="text-4xl sm:text-7xl font-black text-gray-900 mb-2 font-mono">
               {question?.question}
             </div>
             <div className="text-sm text-gray-400">Level {difficulty}</div>
           </div>
 
-          <div>
+          <form onSubmit={(event) => { event.preventDefault(); handleSubmit(); }}>
             <input
               ref={inputRef}
               type="text"
               value={answer}
               onChange={(e) => setAnswer(e.target.value)}
-              onKeyPress={handleKeyPress}
+              aria-label="Your answer"
+              inputMode="numeric"
+              readOnly={Boolean(feedback)}
               className="w-full text-5xl font-bold text-center p-6 border-4 border-gray-300 rounded-2xl focus:outline-none focus:border-blue-500 font-mono"
               placeholder="?"
               autoComplete="off"
               autoFocus
             />
             <button
-              onClick={handleSubmit}
+              type="submit"
+              disabled={Boolean(feedback)}
               className="w-full mt-6 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xl py-4 rounded-2xl transition-all"
             >
               SUBMIT (Enter)
             </button>
-          </div>
+          </form>
 
           {feedback && (
             <div className="mt-6 text-center">
