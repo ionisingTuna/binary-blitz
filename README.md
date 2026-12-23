@@ -2,6 +2,12 @@
 
 A fast-paced web game to practice converting between binary and decimal numbers. Challenge yourself with 10 questions per round and track your improvement over time!
 
+## Screenshots
+
+![Binary Blitz showing a binary-to-decimal question and the round score](./binary-round.png)
+
+Captured from the first round of a local game.
+
 ## Features
 
 - Convert binary to decimal and decimal to binary
