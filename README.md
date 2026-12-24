@@ -2,6 +2,8 @@
 
 A fast-paced web game to practice converting between binary and decimal numbers. Challenge yourself with 10 questions per round and track your improvement over time!
 
+https://github.com/user-attachments/assets/3e165b5c-ec27-49fc-95b9-3975101af137
+
 [Watch the 8 second promo](promo/promo.mp4)
 
 ## Screenshots
